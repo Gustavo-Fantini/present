@@ -1,6 +1,8 @@
 (function () {
-  var SUPABASE_URL = "https://jdeszhiykkviymtkdbit.supabase.co";
-  var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpkZXN6aGl5a2t2aXltdGtkYml0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0NTU4ODUsImV4cCI6MjA5NTAzMTg4NX0.lH674hCA5Bp62m08eV03DqmZauMY_VNlkhGi6vlX33U";
+  var ARCHIVE_SUPABASE_URL = "https://jdeszhiykkviymtkdbit.supabase.co";
+  var ARCHIVE_SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpkZXN6aGl5a2t2aXltdGtkYml0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0NTU4ODUsImV4cCI6MjA5NTAzMTg4NX0.lH674hCA5Bp62m08eV03DqmZauMY_VNlkhGi6vlX33U";
+  var TECH_SUPABASE_URL = "https://gnopyxhhoysjfdjguhkk.supabase.co";
+  var TECH_SUPABASE_KEY = "sb_publishable_qMHUCapFSu57rgcQJdjjmQ_ytXqvTsR";
   var REDIRECT_DELAY_MS = 300;
   var REQUEST_TIMEOUT_MS = 5000;
   var FALLBACK_HOME = "/";
@@ -72,13 +74,6 @@
     setState("Link nao encontrado", message || "Esse link pode ter expirado ou sido removido.", FALLBACK_HOME);
   }
 
-  function headers(extra) {
-    return Object.assign({
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: "Bearer " + SUPABASE_ANON_KEY
-    }, extra || {});
-  }
-
   function fetchWithTimeout(url, options) {
     var controller = new AbortController();
     var timer = window.setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS);
@@ -94,8 +89,10 @@
       });
   }
 
-  function getShortLink(identity) {
-    var url = new URL("/rest/v1/rpc/resolve_short_link", SUPABASE_URL).toString();
+  function resolveShortLink(identity, projectUrl, projectKey) {
+    var url = new URL("/rest/v1/rpc/resolve_short_link", projectUrl).toString();
+    var headers = { apikey: projectKey, "Content-Type": "application/json" };
+    if (!projectKey.startsWith("sb_publishable_")) headers.Authorization = "Bearer " + projectKey;
     var payload = {
       p_slug: identity.slug,
       p_referrer: document.referrer || null,
@@ -106,7 +103,7 @@
     debugLog("buscando link", identity);
     return fetchWithTimeout(url, {
       method: "POST",
-      headers: headers({ "Content-Type": "application/json" }),
+      headers: headers,
       body: JSON.stringify(payload)
     })
       .then(function (response) {
@@ -115,6 +112,17 @@
       })
       .then(function (rows) {
         return Array.isArray(rows) && rows.length ? rows[0] : null;
+      });
+  }
+
+  function getShortLink(identity) {
+    return resolveShortLink(identity, TECH_SUPABASE_URL, TECH_SUPABASE_KEY)
+      .catch(function (error) {
+        debugLog("base Tech indisponível", error.message);
+        return null;
+      })
+      .then(function (link) {
+        return link || resolveShortLink(identity, ARCHIVE_SUPABASE_URL, ARCHIVE_SUPABASE_KEY);
       });
   }
 
