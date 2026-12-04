@@ -121,7 +121,11 @@
     if (!list) return;
 
     renderAudience(snapshot.audience, snapshot.stale);
-    if (countTarget) countTarget.textContent = "🟢 " + Number(snapshot.today_count || 0) + " publicações hoje";
+    if (countTarget) {
+      countTarget.textContent = Number.isInteger(snapshot.today_count)
+        ? "🟢 " + snapshot.today_count + " publicações hoje"
+        : "Publicações recentes temporariamente indisponíveis";
+    }
     if (latestTarget) {
       latestTarget.hidden = !promotions.length;
       if (promotions.length) latestTarget.textContent = "⚡ Última publicação " + formatRelativeTime(promotions[0].published_at);
